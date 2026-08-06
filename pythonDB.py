@@ -1,6 +1,13 @@
 import sqlite3
 import hashlib
 
+# print("hello\nyou must first register the admin.")
+# adminNameInput = input("please enter admin name :")
+# adminPassInput = input("please enter admin password :")
+
+
+# adminPassInput=input("please enter admin password :")
+
 class User:
     def __init__(self, userID, username, password, role):
         self.userID = userID
@@ -14,6 +21,7 @@ class User:
             f"Username : {self.username}\n"
             f"Role : {self.role}"
         )
+
 
 class UserRepository:
     def __init__(self, databaseName):
@@ -78,13 +86,25 @@ class UserRepository:
         """, (username, password))
 
         row = cursor.fetchone()
-
         connecting.close()
-
         if row:
             return User(row[0], row[1], row[2], row[3])
-
         return None
+
+    def getAdmin(self):
+        connecting = self.connect()
+        cursor = connecting.cursor()
+
+        cursor.execute(
+            "SELECT * FROM users WHERE role = ?",
+            ("admin",)
+        )
+        row = cursor.fetchone()
+        connecting.close()
+        if row:
+            return User(row[0], row[1], row[2], row[3])
+        return None
+
 
 class Student:
     def __init__(self, studentID, firstName, lastName, age, major):
@@ -102,6 +122,7 @@ class Student:
                 f"Age: {self.age}\n"
                 f"Major: {self.major}\n"
                 "----------------------------")
+
 
 class UserService:
 
@@ -146,6 +167,7 @@ class UserService:
 
         return user
 
+
 class StudentRepository:
     def __init__(self, databaseName="Shamsipoor.db"):
         self.databaseName = databaseName
@@ -175,7 +197,7 @@ class StudentRepository:
         cursor.execute("""
             INSERT INTO students (firstName, lastName,age, major)
             VALUES (?, ?, ?, ?)
-        """, (student.firstName, student.lastName , student.age , student.major))
+        """, (student.firstName, student.lastName, student.age, student.major))
         connecting.commit()
         connecting.close()
 
@@ -199,7 +221,7 @@ class StudentRepository:
         connecting.close()
 
         if row:
-            return Student(row[0], row[1], row[2], row[3] ,row[4])
+            return Student(row[0], row[1], row[2], row[3], row[4])
         else:
             return None
 
@@ -210,7 +232,7 @@ class StudentRepository:
             UPDATE students
             SET firstName = ?, lastName = ? , age = ?, major = ?
             WHERE studentID = ?
-        """, (student.firstName, student.lastName,student.age, student.major, student.studentID))
+        """, (student.firstName, student.lastName, student.age, student.major, student.studentID))
         connecting.commit()
         connecting.close()
 
@@ -221,11 +243,12 @@ class StudentRepository:
         connecting.commit()
         connecting.close()
 
+
 class StudentService:
     def __init__(self, repository):
         self.repository = repository
 
-    def addStudent(self, firstName , lastName , age , major):
+    def addStudent(self, firstName, lastName, age, major):
         if not firstName.strip():
             raise ValueError("Name Cannot Be Empty")
         if not lastName.strip():
@@ -235,7 +258,7 @@ class StudentService:
         if not major.strip():
             raise ValueError("Major Cannot Be Empty")
 
-        student = Student(studentID =None , firstName = firstName, lastName = lastName ,age = age, major = major)
+        student = Student(studentID=None, firstName=firstName, lastName=lastName, age=age, major=major)
         # student = Student(studentID, firstName, lastName, age, major)
         self.repository.addStudent(student)
 
@@ -248,7 +271,7 @@ class StudentService:
             raise ValueError("Student not Found")
         return student
 
-    def editStudent(self, studentID, firstName, lastName , age, major):
+    def editStudent(self, studentID, firstName, lastName, age, major):
         if not firstName.strip():
             raise ValueError("Name Cannot Be Empty")
         if not lastName.strip():
@@ -258,12 +281,12 @@ class StudentService:
         if not major.strip():
             raise ValueError("Major Cannot Be Empty")
 
-        existingStudent  = self.repository.getStudentByID(studentID)
+        existingStudent = self.repository.getStudentByID(studentID)
 
-        if not existingStudent :
+        if not existingStudent:
             raise ValueError("Student not Found")
         else:
-            student = Student(studentID, firstName, lastName ,age, major)
+            student = Student(studentID, firstName, lastName, age, major)
             self.repository.updateStudent(student)
 
     def removeStudent(self, studentID):
@@ -279,8 +302,8 @@ def welcomeMenu():
     print("2. Sign Up")
     print("3. Exit")
 
-def signUp(userService):
 
+def signUp(userService):
     print("\n===== Sign Up =====")
 
     username = input("Username : ")
@@ -305,7 +328,6 @@ def signUp(userService):
 
 
 def login(userService):
-
     print("\n===== Login =====")
 
     username = input("Username : ")
@@ -326,6 +348,7 @@ def login(userService):
 
         return None
 
+
 def showMenu():
     print("\n*=*=*=> Student Management System <=*=*=*")
     print("1. Add Student")
@@ -335,8 +358,8 @@ def showMenu():
     print("5. Delete Student")
     print("6. Exit")
 
-def getDatabaseName():
 
+def getDatabaseName():
     while True:
 
         dataBaseName = input("Enter Database Name : ").strip()
@@ -352,7 +375,6 @@ def getDatabaseName():
 
 
 def adminMenu(service):
-
     while True:
 
         showMenu()
@@ -392,7 +414,6 @@ def adminMenu(service):
                 else:
 
                     for student in students:
-
                         print(student)
 
             elif choice == "3":
@@ -449,7 +470,6 @@ def adminMenu(service):
 
 
 def userMenu(service):
-
     while True:
 
         print("\n===== User Menu =====")
@@ -475,7 +495,6 @@ def userMenu(service):
                 else:
 
                     for student in students:
-
                         print(student)
 
             elif choice == "2":
@@ -499,37 +518,72 @@ def userMenu(service):
             print(ex)
 
 
+def createFirstAdmin(userRepo):
+    admin = userRepo.getAdmin()
+
+    if admin is not None:
+        return
+
+    print("first admin ")
+
+    while True:
+        userName = input("admin userName :").strip()
+        if len(userName) < 4:
+            print("Username must be at least 4 characters.")
+            continue
+        break
+
+    while True:
+        password = input("admin password :")
+        if len(password) < 4:
+            print("password must be at least 4 characters.")
+            continue
+        break
+
+    passHash=hashlib.sha256(
+        password.encode()
+    ).hexdigest()
+
+    admin=User(None,userName,passHash,"admin")
+    userRepo.addUser(admin)
+    print("\nFirst Admin Created Successfully.\n")
 
 def main():
     dataBaseName = getDatabaseName()
-    repo = StudentRepository(dataBaseName)#"Shamsipoor"
+    repo = StudentRepository(dataBaseName)  # "Shamsipoor"
     userRepo = UserRepository(dataBaseName)
+    createFirstAdmin(userRepo)
     userService = UserService(userRepo)
     service = StudentService(repo)
 
+    createFirstAdmin(userRepo)
 
-    adminPassword=hashlib.sha256(
-        "829".encode()
-    ).hexdigest()
-
-    admin = userRepo.findUserByUsername("amir")
-
-    if admin is None:
-        userRepo.addUser(
-
-            User(
-
-                None,
-
-                "amir",
-
-                adminPassword,
-
-                "admin"
-
-            )
-
-        )
+    # adminPassword = hashlib.sha256(
+    #     adminPassInput.encode()
+    # ).hexdigest()
+    # adminPassword=hashlib.sha256(
+    #     "829".encode()
+    # ).hexdigest()
+    # admin = userRepo.findUserByUsername("amir")
+    # admin = userRepo.findUserByUsername(adminNameInput)
+    #
+    # if admin is None:
+    #     userRepo.addUser(
+    #
+    #         User(
+    #
+    #             None,
+    #
+    #             # "amir",
+    #             adminNameInput,
+    #
+    #             adminPassword,
+    #
+    #             "admin"
+    #
+    #         )
+    #
+    #     )
     while True:
 
         welcomeMenu()
@@ -542,6 +596,8 @@ def main():
             if choice == "1":
 
                 currentUser = login(userService)
+                if currentUser is None:
+                    continue
 
                 if currentUser.role == "admin":
                     adminMenu(service)
@@ -567,4 +623,3 @@ def main():
 
 if __name__ == "__main__":
     main()
-
