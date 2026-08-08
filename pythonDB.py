@@ -1,6 +1,8 @@
 import sqlite3
 import hashlib
 import getpass
+
+
 # print("hello\nyou must first register the admin.")
 # adminNameInput = input("please enter admin name :")
 # adminPassInput = input("please enter admin password :")
@@ -91,6 +93,29 @@ class UserRepository:
             return User(row[0], row[1], row[2], row[3])
         return None
 
+    # def login(self, username, password):
+    #
+    #     connecting = self.connect()
+    #     cursor = connecting.cursor()
+    #
+    #     cursor.execute("""
+    #         SELECT * FROM users
+    #         WHERE username=?
+    #     """, (username,))
+    #
+    #     row = cursor.fetchone()
+    #
+    #     connecting.close()
+    #
+    #     if row:
+    #         print("Database Password Hash:", row[2])
+    #         print("Entered Password Hash:", password)
+    #
+    #         if row[2] == password:
+    #             return User(row[0], row[1], row[2], row[3])
+    #
+    #     return None
+
     def getAdmin(self):
         connecting = self.connect()
         cursor = connecting.cursor()
@@ -127,6 +152,7 @@ class UserService:
 
     def __init__(self, repository):
         self.repository = repository
+
     @staticmethod
     def validateUserName(username):
         if not username.strip():
@@ -135,9 +161,10 @@ class UserService:
             raise ValueError("username must be at least 4 characters")
         if " " in username:
             raise ValueError("username cannot contain spaces")
+
     @staticmethod
     def validatePassword(password):
-        if len(password)<8:
+        if len(password) < 8:
             raise ValueError("password must be at least 8 characters.")
         if not any(char.isupper() for char in password):
             raise ValueError("password must contain one uppercase letter.")
@@ -147,7 +174,7 @@ class UserService:
             raise ValueError("password must contain one number")
 
     @staticmethod
-    def validatePasswordConfirm(password,confirm):
+    def validatePasswordConfirm(password, confirm):
         if password != confirm:
             raise ValueError("Passwords do not match.")
 
@@ -158,13 +185,13 @@ class UserService:
     def register(self, username, password):
         self.validateUserName(username)
         self.validatePassword(password)
-        password=self.hashPassword(password)
+        password = self.hashPassword(password)
         existingUser = self.repository.findUserByUsername(username)
 
         if existingUser:
             raise ValueError("username already exists.")
 
-        user = User(None, username, password,"user")
+        user = User(None, username, password, "user")
 
         self.repository.addUser(user)
 
@@ -177,6 +204,21 @@ class UserService:
         if not user:
             raise ValueError("username or password is incorrect.")
         return user
+
+    # def login(self, username, password):
+    #
+    #     passwordHash = hashlib.sha256(password.encode()).hexdigest()
+    #
+    #     print("Username:", username)
+    #     print("Entered Password Hash:", passwordHash)
+    #
+    #     user = self.repository.login(username, passwordHash)
+    #
+    #     if not user:
+    #         raise ValueError("username or password is incorrect.")
+    #
+    #     return user
+
 
 class StudentRepository:
     def __init__(self, databaseName="Shamsipoor.db"):
@@ -336,22 +378,73 @@ def signUp(userService):
 
 def login(userService):
     print("\n===== Login =====")
-    username = input("Username : ")
-    password = getpass.getpass("Password : ")
+    maxAttempts = 3
+    attempts = 0
+    while attempts<maxAttempts:
+        username = input("Username : ")
+        password = input("Password : ")
+        try:
+            user = userService.login(username, password)
+            print(f"\nWelcome {user.username}")
+            return user
+        except ValueError as ve:
+            attempts += 1
+            print(ve)
+            extant = maxAttempts - attempts
+            if extant>0:
+                print(f"attempts extant: {extant}")
+    print("\nToo many failed login attempts.")
+    return None
 
-    try:
+# def login(userService):
+#
+#     print("\n===== Login =====")
+#
+#     username = input("Username : ")
+#     print("Username received.")
+#
+#     password = input("Password : ")
+#     print("Password received.")
+#
+#     try:
+#         user = userService.login(username, password)
+#
+#         print(f"\nWelcome {user.username}")
+#
+#         return user
+#
+#     except ValueError as ve:
+#         print(ve)
+#         return None
+#
 
-        user = userService.login(username, password)
 
-        print(f"\nWelcome {user.username}")
 
-        return user
-
-    except ValueError as ve:
-
-        print(ve)
-
-        return None
+# def login(userService):
+#
+#     print("\n===== Login =====")
+#
+#     username = input("Username : ")
+#     print("DEBUG 1 - username received")
+#
+#     password = input("Password : ")
+#     print("DEBUG 2 - password received")
+#
+#     print("DEBUG 3 - calling userService.login")
+#
+#     try:
+#         user = userService.login(username, password)
+#
+#         print("DEBUG 4 - login successful")
+#         print(f"\nWelcome {user.username}")
+#
+#         return user
+#
+#     except ValueError as ve:
+#         print("DEBUG 5 - login failed")
+#         print(ve)
+#
+#         return None
 
 
 def showMenu():
@@ -374,6 +467,7 @@ def getDatabaseName():
                 dataBaseName += ".db"
             return dataBaseName
         print("Database name cannot be empty.")
+
 
 def adminMenu(service):
     while True:
@@ -503,9 +597,9 @@ def createFirstAdmin(userRepo):
             confirm = input("Confirm Password : ")
             UserService.validateUserName(userName)
             UserService.validatePassword(password)
-            UserService.validatePasswordConfirm(password,confirm)
+            UserService.validatePasswordConfirm(password, confirm)
             passHash = UserService.hashPassword(password)
-            admin=User(None,userName,passHash,"admin")
+            admin = User(None, userName, passHash, "admin")
             userRepo.addUser(admin)
             print("\nFirst Admin Created Successfully.\n")
             break
