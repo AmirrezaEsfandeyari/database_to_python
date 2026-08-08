@@ -1,6 +1,6 @@
 import sqlite3
 import hashlib
-
+import getpass
 # print("hello\nyou must first register the admin.")
 # adminNameInput = input("please enter admin name :")
 # adminPassInput = input("please enter admin password :")
@@ -117,7 +117,6 @@ class Student:
     def __str__(self):
         return (f"student ID: {self.studentID}\n"
                 f"First Name: {self.firstName}\n"
-
                 f"Last Name: {self.lastName}\n"
                 f"Age: {self.age}\n"
                 f"Major: {self.major}\n"
@@ -128,31 +127,44 @@ class UserService:
 
     def __init__(self, repository):
         self.repository = repository
-
-    def register(self, username, password, role="user"):
-
+    @staticmethod
+    def validateUserName(username):
         if not username.strip():
-            raise ValueError("Username cannot be empty.")
-
+            raise ValueError("username cannot be empty")
         if len(username) <= 4:
-            raise ValueError("Username must be at least 4 characters.")
+            raise ValueError("username must be at least 4 characters")
+        if " " in username:
+            raise ValueError("username cannot contain spaces")
+    @staticmethod
+    def validatePassword(password):
+        if len(password)<8:
+            raise ValueError("password must be at least 8 characters.")
+        if not any(char.isupper() for char in password):
+            raise ValueError("password must contain one uppercase letter.")
+        if not any(char.islower() for char in password):
+            raise ValueError("password must contain one lowercase letter.")
+        if not any(char.isdigit() for char in password):
+            raise ValueError("password must contain one number")
 
-        if len(password) < 4:
-            raise ValueError("Password must be at least 4 characters.")
+    @staticmethod
+    def validatePasswordConfirm(password,confirm):
+        if password != confirm:
+            raise ValueError("Passwords do not match.")
 
+    @staticmethod
+    def hashPassword(password):
+        return hashlib.sha256(password.encode()).hexdigest()
+
+    def register(self, username, password):
+        self.validateUserName(username)
+        self.validatePassword(password)
+        password=self.hashPassword(password)
         existingUser = self.repository.findUserByUsername(username)
 
         if existingUser:
-            raise ValueError("Username already exists.")
+            raise ValueError("username already exists.")
 
-        password = hashlib.sha256(password.encode()).hexdigest()
-
-        user = User(
-            None,
-            username,
-            password,
-            role
-        )
+        user = User(None, username, password,"user")
 
         self.repository.addUser(user)
 
@@ -163,10 +175,8 @@ class UserService:
         user = self.repository.login(username, password)
 
         if not user:
-            raise ValueError("Username or Password is incorrect.")
-
+            raise ValueError("username or password is incorrect.")
         return user
-
 
 class StudentRepository:
     def __init__(self, databaseName="Shamsipoor.db"):
@@ -305,11 +315,8 @@ def welcomeMenu():
 
 def signUp(userService):
     print("\n===== Sign Up =====")
-
     username = input("Username : ")
-
     password = input("Password : ")
-
     confirmPassword = input("Confirm Password : ")
 
     if password != confirmPassword:
@@ -329,10 +336,8 @@ def signUp(userService):
 
 def login(userService):
     print("\n===== Login =====")
-
     username = input("Username : ")
-
-    password = input("Password : ")
+    password = getpass.getpass("Password : ")
 
     try:
 
@@ -365,14 +370,10 @@ def getDatabaseName():
         dataBaseName = input("Enter Database Name : ").strip()
 
         if dataBaseName:
-
             if not dataBaseName.endswith(".db"):
                 dataBaseName += ".db"
-
             return dataBaseName
-
         print("Database name cannot be empty.")
-
 
 def adminMenu(service):
     while True:
@@ -385,13 +386,9 @@ def adminMenu(service):
         try:
 
             if choice == "1":
-
                 firstName = input("Name : ")
-
                 lastName = input("Family : ")
-
                 age = int(input("Age : "))
-
                 major = input("Major : ")
 
                 service.addStudent(
@@ -404,38 +401,24 @@ def adminMenu(service):
                 print("----------------------------\nStudent Added Successfully.")
 
             elif choice == "2":
-
                 students = service.showAllStudents()
-
                 if not students:
-
                     print("----------------------------\nNo Students Found.")
-
                 else:
-
                     for student in students:
                         print(student)
 
             elif choice == "3":
-
                 studentID = int(input("Student ID : "))
-
                 print("----------------------------")
-
                 student = service.searchStudent(studentID)
-
                 print(student)
 
             elif choice == "4":
-
                 studentID = int(input("Student ID : "))
-
                 firstName = input("New Name : ")
-
                 lastName = input("New Family : ")
-
                 age = int(input("New Age : "))
-
                 major = input("New Major : ")
 
                 service.editStudent(
@@ -445,21 +428,15 @@ def adminMenu(service):
                     age,
                     major
                 )
-
                 print("----------------------------\nStudent Updated.")
 
             elif choice == "5":
-
                 studentID = int(input("Student ID : "))
-
                 service.removeStudent(studentID)
-
                 print("----------------------------\nStudent Deleted.")
 
             elif choice == "6":
-
                 break
-
             else:
 
                 print("Invalid Choice.")
@@ -473,13 +450,9 @@ def userMenu(service):
     while True:
 
         print("\n===== User Menu =====")
-
         print("1.Show Students")
-
         print("2.Search Student")
-
         print("3.Logout")
-
         choice = input("Choice : ")
 
         try:
@@ -520,33 +493,25 @@ def userMenu(service):
 
 def createFirstAdmin(userRepo):
     admin = userRepo.getAdmin()
-
     if admin is not None:
         return
-
-    print("first admin ")
-
     while True:
-        userName = input("admin userName :").strip()
-        if len(userName) < 4:
-            print("Username must be at least 4 characters.")
-            continue
-        break
+        print("====================((first admin))====================")
+        try:
+            userName = input("admin userName :").strip()
+            password = input("admin password :")
+            confirm = input("Confirm Password : ")
+            UserService.validateUserName(userName)
+            UserService.validatePassword(password)
+            UserService.validatePasswordConfirm(password,confirm)
+            passHash = UserService.hashPassword(password)
+            admin=User(None,userName,passHash,"admin")
+            userRepo.addUser(admin)
+            print("\nFirst Admin Created Successfully.\n")
+            break
+        except Exception as ve:
+            print(ve)
 
-    while True:
-        password = input("admin password :")
-        if len(password) < 4:
-            print("password must be at least 4 characters.")
-            continue
-        break
-
-    passHash=hashlib.sha256(
-        password.encode()
-    ).hexdigest()
-
-    admin=User(None,userName,passHash,"admin")
-    userRepo.addUser(admin)
-    print("\nFirst Admin Created Successfully.\n")
 
 def main():
     dataBaseName = getDatabaseName()
